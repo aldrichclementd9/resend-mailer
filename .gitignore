@@ -3,3 +3,4 @@ node_modules
 public/uploads/*
 !public/uploads/.gitkeep
 contacts-test.csv
+liste_adresses_email*

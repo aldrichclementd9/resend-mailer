@@ -71,12 +71,14 @@
         </label>
 
         <label>Objet
-          <input type="text" name="subject" required />
+          <input type="text" name="subject" required value="Digipay : nous aimerions avoir de vos nouvelles" />
         </label>
 
         <label>Image (optionnelle)
           <input type="file" name="image" accept="image/*" />
         </label>
+        <p class="hint">Sans fichier choisi, la bannière Digipay est utilisée :</p>
+        <img src="/img/digipay-banniere.jpeg" alt="Bannière Digipay" style="max-width:100%;height:auto;border-radius:8px;margin-bottom:12px;" />
 
         <label>Position de l'image
           <select name="imagePosition">
@@ -86,7 +88,19 @@
         </label>
 
         <label>Message
-          <textarea name="body" rows="8" required placeholder="Ton texte promotionnel ici. Laisse une ligne vide entre les paragraphes."></textarea>
+          <textarea name="body" rows="16" required placeholder="Ton texte ici. Laisse une ligne vide entre les paragraphes. Mets **du texte** entre deux paires d'étoiles pour le mettre en gras.">Bonjour cher(e) client(e),
+
+Nous espérons que vous allez bien !
+
+Nous avons constaté que vous n'utilisez plus l’application **Digipay** depuis un certain temps et souhaiterions connaître les raisons de cette absence d'activité.
+
+Avez-vous rencontré des difficultés avec l'application ? Si vous vous êtes déconnecté(e) ou si vous avez des difficultés à accéder à votre compte, notre équipe est disponible pour vous aider à vous reconnecter.
+
+Nous vous invitons à **redécouvrir Digipay** et à profiter de nos services de transfert d'argent du Congo vers le reste du monde, simplement depuis votre téléphone.
+
+Votre satisfaction est notre priorité. N'hésitez pas à nous faire part de vos préoccupations, nous sommes là pour vous accompagner !
+
+Au plaisir de vous retrouver sur **Digipay** !</textarea>
         </label>
 
         <div class="radio-row">

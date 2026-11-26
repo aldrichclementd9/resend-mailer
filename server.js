@@ -245,21 +245,21 @@ app.post('/send', requireAuth, upload.single('image'), async (req, res) => {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .split(/\r?\n\r?\n/)
-      .map((p) => `<p>${p.replace(/\r?\n/g, '<br>')}</p>`)
+      .map((p) => `<p style="margin:0 0 16px 0;">${p.trim().replace(/\r?\n/g, '<br>')}</p>`)
       .join('\n');
 
-    let imgTag = '';
-    if (image) {
-      const publicUrl = `${req.protocol}://${req.get('host')}/uploads/${image.filename}`;
-      imgTag = `<p><img src="${publicUrl}" alt="" style="max-width:100%;height:auto;display:block;margin:0 auto;" /></p>`;
-    }
+    // Image envoyée dans le formulaire, sinon la bannière Digipay par défaut.
+    const imagePath = image ? `/uploads/${image.filename}` : '/img/digipay-banniere.jpeg';
+    const publicUrl = `${req.protocol}://${req.get('host')}${imagePath}`;
+    const imgTag = `<p style="margin:0 0 20px 0;"><img src="${publicUrl}" alt="Digipay" width="600" style="width:100%;max-width:600px;height:auto;display:block;margin:0 auto;border-radius:8px;" /></p>`;
 
     const bodyWithImage =
       imagePosition === 'after' ? `${escapedBody}\n${imgTag}` : `${imgTag}\n${escapedBody}`;
 
     const html = `
-      <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:600px;margin:0 auto;">
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px;margin:0 auto;padding:16px;">
         ${bodyWithImage}
         <hr style="margin-top:32px;border:none;border-top:1px solid #ddd;" />
         <p style="font-size:12px;color:#888;">
