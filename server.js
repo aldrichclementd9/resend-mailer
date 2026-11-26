@@ -321,7 +321,9 @@ app.post(
         .join('\n');
 
       const imagePath = image ? `/uploads/${image.filename}` : '/img/digipay-banniere.jpeg';
-      const publicUrl = `${req.protocol}://${req.get('host')}${imagePath}`;
+      // PUBLIC_URL : adresse publique du site (les clients mail ne peuvent pas charger une image sur localhost).
+      const baseUrl = (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+      const publicUrl = `${baseUrl}${imagePath}`;
       const imgTag = `<p style="margin:0 0 20px 0;"><img src="${publicUrl}" alt="Digipay" width="600" style="width:100%;max-width:600px;height:auto;display:block;margin:0 auto;border-radius:8px;" /></p>`;
       const bodyWithImage =
         imagePosition === 'after' ? `${escapedBody}\n${imgTag}` : `${imgTag}\n${escapedBody}`;
