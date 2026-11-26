@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload & traitement - Resend Mailer</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .drop { border: 2px dashed var(--border); border-radius: 10px; padding: 40px 16px; text-align: center; color: var(--muted); cursor: pointer; transition: .15s; }
+    .drop.over { border-color: var(--accent); color: var(--text); }
+    .log { font-size: 13px; margin-top: 12px; }
+    .log .ok { color: #66bb6a; } .log .ko { color: #ef5350; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Resend Mailer</h1>
+    <nav><a href="/" class="link-btn">← Dashboard</a></nav>
+  </header>
+  <main>
+    <section class="card">
+      <h2>Upload rapide (MinIO) + traitement automatique</h2>
+      <p class="hint">Dépose un ou plusieurs .csv/.xlsx : le fichier est stocké dans MinIO, nettoyé (emails invalides/doublons), puis importé dans le segment choisi sur Resend.</p>
+
+      <div class="radio-row">
+        <label class="inline"><input type="radio" name="segmentMode" value="new" checked /> Nouveau segment</label>
+        <label class="inline"><input type="radio" name="segmentMode" value="existing" /> Segment existant</label>
+      </div>
+      <label id="newSeg">Nom du nouveau segment (le nom du fichier si vide)
+        <input type="text" id="segmentName" placeholder="ex: Promo Novembre 2026" />
+      </label>
+      <label id="existSeg" style="display:none;">Segment existant
+        <select id="existingSegmentId">
+          <option value="">— choisir —</option>
+          <% segments.forEach(function(s) { %><option value="<%= s.id %>"><%= s.name %></option><% }) %>
+        </select>
+      </label>
+
+      <div class="drop" id="drop">Glisse tes fichiers ici ou clique pour choisir</div>
+      <input type="file" id="picker" accept=".csv,.xlsx,.xls" multiple hidden />
+      <div class="log" id="log"></div>
+    </section>
+
+    <section class="card">
+      <h2>Fichiers dans MinIO</h2>
+      <% if (storageError) { %>
+        <p class="hint">MinIO inaccessible : <%= storageError %></p>
+      <% } else if (!files.length) { %>
+        <p class="hint">Aucun fichier.</p>
+      <% } else { %>
+        <table>
+          <thead><tr><th>Objet</th><th>Taille</th><th>Date</th></tr></thead>
+          <tbody>
+            <% files.forEach(function(f) { %>
+              <tr><td><%= f.key %></td><td><%= Math.round(f.size / 1024) %> Ko</td><td><%= new Date(f.lastModified).toLocaleString('fr-FR') %></td></tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+      <p class="hint">Console MinIO : <a href="http://localhost:9201" target="_blank">localhost:9201</a></p>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    document.querySelectorAll('[name=segmentMode]').forEach((r) => r.addEventListener('change', () => {
+      const isNew = r.value === 'new' && r.checked;
+      if (r.checked) { $('newSeg').style.display = isNew ? '' : 'none'; $('existSeg').style.display = isNew ? 'none' : ''; }
+    }));
+
+    const drop = $('drop'), picker = $('picker'), log = $('log');
+    drop.onclick = () => picker.click();
+    picker.onchange = () => handle(picker.files);
+    ['dragover', 'dragenter'].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', (ev) => handle(ev.dataTransfer.files));
+
+    async function handle(fileList) {
+      const mode = document.querySelector('[name=segmentMode]:checked').value;
+      for (const file of fileList) {
+        const line = document.createElement('div');
+        line.textContent = `⏳ ${file.name} : upload et traitement…`;
+        log.prepend(line);
+        const fd = new FormData();
+        fd.append('segmentName', $('segmentName').value);
+        fd.append('existingSegmentId', mode === 'existing' ? $('existingSegmentId').value : '');
+        fd.append('file', file); // le fichier en dernier pour que multer lise les champs avant
+        try {
+          const r = await fetch('/api/upload', { method: 'POST', body: fd });
+          const j = await r.json();
+          line.className = j.ok ? 'ok' : 'ko';
+          line.textContent = j.ok
+            ? `✅ ${file.name} : ${j.valid} valides, ${j.invalid} invalides, ${j.duplicates} doublons → segment ${j.segmentId}`
+            : `❌ ${file.name} : ${j.error}`;
+        } catch (e) {
+          line.className = 'ko';
+          line.textContent = `❌ ${file.name} : ${e.message}`;
+        }
+      }
+    }
+  </script>
+</body>
+</html>

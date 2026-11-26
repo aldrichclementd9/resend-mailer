@@ -1,0 +1,39 @@
+services:
+  resend-mailer:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - ADMIN_USER=${ADMIN_USER}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - SESSION_SECRET=${SESSION_SECRET}
+      - DEFAULT_FROM=${DEFAULT_FROM}
+      - PORT=3000
+      - MINIO_ENDPOINT=minio
+      - MINIO_PORT=9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin}
+      - MINIO_BUCKET=${MINIO_BUCKET:-mailer-files}
+    volumes:
+      - uploads_data:/app/public/uploads
+    depends_on:
+      - minio
+    restart: unless-stopped
+
+  minio:
+    image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z  # fork MinIO (minio/minio n'est plus publié sur Docker Hub)
+    command: server /data --console-address ":9001"
+    ports:
+      - "9200:9000"   # API S3 (hôte 9200 : 9000 est souvent déjà pris)
+      - "9201:9001"   # console web
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+
+volumes:
+  uploads_data:
+  minio_data:

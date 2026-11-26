@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resend Mailer</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Resend Mailer</h1>
+    <nav><a href="/files" class="link-btn">Upload rapide (MinIO)</a></nav>
+    <form method="POST" action="/logout"><button class="link-btn" type="submit">Déconnexion</button></form>
+  </header>
+
+  <main>
+    <% if (flash) { %>
+      <div class="flash <%= flash.type %>"><%= flash.text %></div>
+    <% } %>
+
+    <section class="card">
+      <h2>1. Importer une liste de contacts</h2>
+      <p class="hint">Fichier .csv ou .xlsx avec les adresses email (en-tête ou non, une colonne). Les adresses invalides et les doublons sont filtrés automatiquement.</p>
+      <form method="POST" action="/import" enctype="multipart/form-data">
+        <label>Fichier
+          <input type="file" name="file" accept=".csv,.xlsx,.xls" required />
+        </label>
+
+        <div class="radio-row">
+          <label class="inline">
+            <input type="radio" name="segmentMode" value="new" checked onchange="toggleSegmentMode(this)" />
+            Nouveau segment
+          </label>
+          <label class="inline">
+            <input type="radio" name="segmentMode" value="existing" onchange="toggleSegmentMode(this)" />
+            Segment existant
+          </label>
+        </div>
+
+        <label id="newSegmentField">Nom du nouveau segment
+          <input type="text" name="segmentName" placeholder="ex: Promo Novembre 2026" />
+        </label>
+
+        <label id="existingSegmentField" style="display:none;">Segment existant
+          <select name="existingSegmentId">
+            <option value="">— choisir —</option>
+            <% segments.forEach(function(s) { %>
+              <option value="<%= s.id %>"><%= s.name %> (<%= s.id %>)</option>
+            <% }) %>
+          </select>
+        </label>
+
+        <button type="submit">Importer les contacts</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>2. Composer et envoyer la campagne</h2>
+      <form method="POST" action="/send" enctype="multipart/form-data">
+        <label>Segment destinataire
+          <select name="segmentId" required>
+            <option value="">— choisir —</option>
+            <% segments.forEach(function(s) { %>
+              <option value="<%= s.id %>"><%= s.name %> (<%= s.id %>)</option>
+            <% }) %>
+          </select>
+        </label>
+
+        <label>Adresse expéditeur (ex: Promo &lt;promo@tondomaine.com&gt;)
+          <input type="text" name="from" value="<%= defaultFrom %>" required />
+        </label>
+
+        <label>Objet
+          <input type="text" name="subject" required />
+        </label>
+
+        <label>Image (optionnelle)
+          <input type="file" name="image" accept="image/*" />
+        </label>
+
+        <label>Position de l'image
+          <select name="imagePosition">
+            <option value="before">Avant le texte</option>
+            <option value="after">Après le texte</option>
+          </select>
+        </label>
+
+        <label>Message
+          <textarea name="body" rows="8" required placeholder="Ton texte promotionnel ici. Laisse une ligne vide entre les paragraphes."></textarea>
+        </label>
+
+        <div class="radio-row">
+          <label class="inline"><input type="radio" name="sendMode" value="draft" checked /> Enregistrer en brouillon</label>
+          <label class="inline"><input type="radio" name="sendMode" value="now" /> Envoyer maintenant</label>
+          <label class="inline"><input type="radio" name="sendMode" value="schedule" /> Programmer</label>
+        </div>
+
+        <label>Date/heure de programmation (si "Programmer")
+          <input type="text" name="scheduledAt" placeholder="ex: 2026-11-27T09:00:00Z ou 'in 1 hour'" />
+        </label>
+
+        <button type="submit">Valider</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Derniers envois</h2>
+      <% if (!broadcasts.length) { %>
+        <p class="hint">Aucun broadcast pour le moment.</p>
+      <% } else { %>
+        <table>
+          <thead><tr><th>Objet</th><th>Statut</th><th>Créé le</th></tr></thead>
+          <tbody>
+            <% broadcasts.forEach(function(b) { %>
+              <tr>
+                <td><%= b.subject || b.name || '—' %></td>
+                <td><%= b.status || '—' %></td>
+                <td><%= b.created_at || '—' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+    </section>
+  </main>
+
+  <script>
+    function toggleSegmentMode(el) {
+      const isNew = el.value === 'new';
+      document.getElementById('newSegmentField').style.display = isNew ? '' : 'none';
+      document.getElementById('existingSegmentField').style.display = isNew ? 'none' : '';
+    }
+  </script>
+</body>
+</html>
