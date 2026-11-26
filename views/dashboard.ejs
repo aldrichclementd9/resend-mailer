@@ -57,13 +57,8 @@
     <section class="card">
       <h2>2. Composer et envoyer la campagne</h2>
       <form method="POST" action="/send" enctype="multipart/form-data">
-        <label>Segment destinataire
-          <select name="segmentId" required>
-            <option value="">— choisir —</option>
-            <% segments.forEach(function(s) { %>
-              <option value="<%= s.id %>"><%= s.name %> (<%= s.id %>)</option>
-            <% }) %>
-          </select>
+        <label>Fichier de contacts (.csv ou .xlsx, une colonne d'emails) — requis pour « Envoyer à toute la liste »
+          <input type="file" name="contacts" accept=".csv,.xlsx,.xls" />
         </label>
 
         <label>Adresse expéditeur (ex: Promo &lt;promo@tondomaine.com&gt;)
@@ -104,13 +99,25 @@ Au plaisir de vous retrouver sur **Digipay** !</textarea>
         </label>
 
         <div class="radio-row">
-          <label class="inline"><input type="radio" name="sendMode" value="draft" checked /> Enregistrer en brouillon</label>
-          <label class="inline"><input type="radio" name="sendMode" value="now" /> Envoyer maintenant</label>
+          <label class="inline"><input type="radio" name="sendMode" value="test" checked /> Envoyer un test</label>
+          <label class="inline"><input type="radio" name="sendMode" value="now" /> Envoyer à toute la liste</label>
         </div>
 
-        <button type="submit">Valider</button>
+        <label>Adresse de test (utilisée pour « Envoyer un test »)
+          <input type="email" name="testEmail" placeholder="toi@exemple.com" />
+        </label>
+
+        <button type="submit">Envoyer</button>
       </form>
     </section>
+
+    <% if (lastSend) { %>
+    <section class="card">
+      <h2>Dernier envoi <%= lastSend.done ? '(terminé)' : '(en cours… rafraîchis la page)' %></h2>
+      <p><%= lastSend.sent %> envoyé(s) · <%= lastSend.failed %> échec(s) · sur <%= lastSend.total %></p>
+      <% if (lastSend.lastError) { %><p class="hint">Dernière erreur : <%= lastSend.lastError %></p><% } %>
+    </section>
+    <% } %>
 
     <section class="card">
       <h2>Derniers envois</h2>

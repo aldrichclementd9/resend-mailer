@@ -8,7 +8,7 @@ const session = require('express-session');
 const multer = require('multer');
 const { Resend } = require('resend');
 
-const { extractRawValues, cleanEmailList, buildCsvBuffer } = require('./lib/emails');
+const { extractRawValues, cleanEmailList, buildCsvBuffer, EMAIL_REGEX } = require('./lib/emails');
 const storage = require('./lib/storage');
 
 const PORT = process.env.PORT || 3000;
@@ -157,6 +157,7 @@ app.get('/', requireAuth, async (req, res) => {
     segments,
     broadcasts,
     defaultFrom: DEFAULT_FROM,
+    lastSend,
   });
 });
 
@@ -228,76 +229,148 @@ app.post('/api/upload', requireAuth, memUpload.single('file'), async (req, res) 
   }
 });
 
-// ---------- Composition et envoi du broadcast ----------
+// ---------- Composition et envoi direct (comme mbay-diaay : un e-mail par destinataire via Resend) ----------
 
-app.post('/send', requireAuth, upload.single('image'), async (req, res) => {
-  const { segmentId, from, subject, body, imagePosition, sendMode } = req.body;
-  const image = req.file;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let lastSend = null; // état du dernier envoi (en mémoire), affiché sur le dashboard
 
-  try {
-    if (!segmentId || !from || !subject || !body) {
-      setFlash(req, 'error', 'Segment, expéditeur, objet et message sont obligatoires.');
-      return res.redirect('/');
+function htmlToText(html) {
+  return html
+    .replace(/<img[^>]*>/g, '')
+    .replace(/<br\s*\/?>/g, '\n')
+    .replace(/<\/p>/g, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .trim();
+}
+
+// Envoie par lots de 100 (une requête Resend = 100 e-mails, chacun avec un seul destinataire).
+async function sendInBackground(recipients, { from, subject, html, text, headers }) {
+  lastSend = { total: recipients.length, sent: 0, failed: 0, done: false, startedAt: new Date(), lastError: null };
+  const BATCH = 100;
+  for (let i = 0; i < recipients.length; i += BATCH) {
+    const chunk = recipients.slice(i, i + BATCH);
+    try {
+      const resp = await resend.batch.send(
+        chunk.map((to) => ({ from, to: [to], subject, html, text, headers }))
+      );
+      if (resp?.error) throw new Error(resp.error.message || 'Refus Resend');
+      lastSend.sent += chunk.length;
+    } catch (err) {
+      lastSend.failed += chunk.length;
+      lastSend.lastError = err.message || String(err);
+      console.error('Erreur lot d\'envoi:', lastSend.lastError);
     }
+    await sleep(700); // reste sous la limite de débit de Resend
+  }
+  lastSend.done = true;
+  console.log(`Envoi terminé : ${lastSend.sent} envoyé(s), ${lastSend.failed} échec(s).`);
+}
 
-    const escapedBody = String(body)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .split(/\r?\n\r?\n/)
-      .map((p) => `<p style="margin:0 0 16px 0;">${p.trim().replace(/\r?\n/g, '<br>')}</p>`)
-      .join('\n');
+app.post(
+  '/send',
+  requireAuth,
+  upload.fields([{ name: 'image', maxCount: 1 }, { name: 'contacts', maxCount: 1 }]),
+  async (req, res) => {
+    const { from, subject, body, imagePosition, sendMode, testEmail } = req.body;
+    const image = req.files?.image?.[0];
+    const contacts = req.files?.contacts?.[0];
 
-    // Image envoyée dans le formulaire, sinon la bannière Digipay par défaut.
-    const imagePath = image ? `/uploads/${image.filename}` : '/img/digipay-banniere.jpeg';
-    const publicUrl = `${req.protocol}://${req.get('host')}${imagePath}`;
-    const imgTag = `<p style="margin:0 0 20px 0;"><img src="${publicUrl}" alt="Digipay" width="600" style="width:100%;max-width:600px;height:auto;display:block;margin:0 auto;border-radius:8px;" /></p>`;
+    try {
+      if (!from || !subject || !body) {
+        setFlash(req, 'error', 'Expéditeur, objet et message sont obligatoires.');
+        return res.redirect('/');
+      }
 
-    const bodyWithImage =
-      imagePosition === 'after' ? `${escapedBody}\n${imgTag}` : `${imgTag}\n${escapedBody}`;
+      // Destinataires : un seul pour le test, sinon tout le fichier nettoyé.
+      let recipients;
+      let ignored = '';
+      if (sendMode === 'now') {
+        if (!contacts) {
+          setFlash(req, 'error', 'Ajoute le fichier de contacts (.csv ou .xlsx) pour envoyer à la liste.');
+          return res.redirect('/');
+        }
+        const buf = fs.readFileSync(contacts.path);
+        const { clean, invalidCount, duplicateCount } = cleanEmailList(
+          extractRawValues(buf, contacts.originalname)
+        );
+        recipients = clean;
+        ignored = ` (${invalidCount} invalide(s) et ${duplicateCount} doublon(s) ignoré(s))`;
+        storage
+          .putBuffer(`imports/${Date.now()}-${contacts.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`, buf)
+          .catch((e) => console.error('MinIO (non bloquant):', e.message));
+      } else {
+        if (!testEmail || !EMAIL_REGEX.test(testEmail.trim())) {
+          setFlash(req, 'error', 'Indique une adresse de test valide.');
+          return res.redirect('/');
+        }
+        recipients = [testEmail.trim()];
+      }
+      if (!recipients.length) {
+        setFlash(req, 'error', 'Aucune adresse email valide.');
+        return res.redirect('/');
+      }
 
-    const html = `
+      const escapedBody = String(body)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .split(/\r?\n\r?\n/)
+        .map((p) => `<p style="margin:0 0 16px 0;">${p.trim().replace(/\r?\n/g, '<br>')}</p>`)
+        .join('\n');
+
+      const imagePath = image ? `/uploads/${image.filename}` : '/img/digipay-banniere.jpeg';
+      const publicUrl = `${req.protocol}://${req.get('host')}${imagePath}`;
+      const imgTag = `<p style="margin:0 0 20px 0;"><img src="${publicUrl}" alt="Digipay" width="600" style="width:100%;max-width:600px;height:auto;display:block;margin:0 auto;border-radius:8px;" /></p>`;
+      const bodyWithImage =
+        imagePosition === 'after' ? `${escapedBody}\n${imgTag}` : `${imgTag}\n${escapedBody}`;
+
+      const fromAddress = (from.match(/<([^>]+)>/) || [null, from])[1].trim();
+      const html = `
       <div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px;margin:0 auto;padding:16px;">
         ${bodyWithImage}
         <hr style="margin-top:32px;border:none;border-top:1px solid #ddd;" />
         <p style="font-size:12px;color:#888;">
-          Vous recevez cet email car vous êtes inscrit à notre liste de diffusion.
-          <a href="{{{RESEND_UNSUBSCRIBE_URL}}}">Se désinscrire</a>.
+          Pour ne plus recevoir nos messages, répondez simplement « STOP » à cet email.
         </p>
-      </div>
-    `;
+      </div>`;
 
-    const payload = {
-      segmentId,
-      from,
-      subject,
-      html,
-    };
+      const mail = {
+        from,
+        subject,
+        html,
+        text: htmlToText(html),
+        headers: { 'List-Unsubscribe': `<mailto:${fromAddress}?subject=STOP>` },
+      };
 
-    if (sendMode === 'now') {
-      payload.send = true;
+      if (sendMode === 'now') {
+        // Liste complète : en arrière-plan, l'avancement s'affiche sur le dashboard.
+        sendInBackground(recipients, mail).catch((e) => console.error('Erreur envoi:', e));
+        setFlash(
+          req,
+          'success',
+          `Envoi lancé vers ${recipients.length} destinataire(s)${ignored}. Suis l'avancement ci-dessous.`
+        );
+      } else {
+        // Test : on attend la réponse de Resend pour afficher le vrai résultat.
+        await sendInBackground(recipients, mail);
+        if (lastSend.failed) {
+          setFlash(req, 'error', `Échec de l'envoi du test : ${lastSend.lastError}`);
+        } else {
+          setFlash(req, 'success', `E-mail de test envoyé à ${recipients[0]}. Vérifie ta boîte (et les spams).`);
+        }
+      }
+      res.redirect('/');
+    } catch (err) {
+      console.error('Erreur envoi:', err);
+      setFlash(req, 'error', `Échec de l'envoi : ${err.message || err}`);
+      res.redirect('/');
+    } finally {
+      if (contacts) fs.unlink(contacts.path, () => {});
     }
-    // sendMode === 'draft' -> on ne met rien, Resend enregistre un brouillon
-
-    const result = await resend.broadcasts.create(payload);
-    if (result?.error) {
-      throw new Error(result.error.message || 'Erreur création broadcast');
-    }
-
-    const label =
-      sendMode === 'now'
-        ? 'envoyé immédiatement'
-        : 'enregistré en brouillon';
-
-    setFlash(req, 'success', `Broadcast ${label} avec succès.`);
-    res.redirect('/');
-  } catch (err) {
-    console.error('Erreur envoi:', err);
-    setFlash(req, 'error', `Échec de l'envoi : ${err.message || err}`);
-    res.redirect('/');
   }
-});
+);
 
 app.listen(PORT, () => {
   console.log(`resend-mailer démarré sur le port ${PORT}`);
