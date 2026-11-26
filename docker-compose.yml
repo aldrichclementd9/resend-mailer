@@ -9,6 +9,7 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - SESSION_SECRET=${SESSION_SECRET}
       - DEFAULT_FROM=${DEFAULT_FROM}
+      - PUBLIC_URL=${PUBLIC_URL:-https://mailer.aldrichclementd.com}
       - PORT=3000
       - MINIO_ENDPOINT=minio
       - MINIO_PORT=9000
