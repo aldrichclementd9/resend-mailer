@@ -79,7 +79,7 @@ async function processContactFile(buffer, originalname, { segmentName, existingS
   let segmentId = existingSegmentId;
   if (!segmentId) {
     const name = (segmentName || '').trim() || originalname.replace(/\.[^.]+$/, '');
-    const created = await resend.segments.create({ name });
+    const created = await resend.segments.create({ name: name.slice(0, 70) });
     if (created?.error) throw new Error(created.error.message || 'Erreur création segment');
     segmentId = created?.data?.id || created?.id;
   }
@@ -274,8 +274,6 @@ app.post('/send', requireAuth, upload.single('image'), async (req, res) => {
       from,
       subject,
       html,
-      // Resend limite `name` à 70 caractères (nom interne, invisible des destinataires)
-      name: `${String(subject).slice(0, 40)} - ${new Date().toISOString().slice(0, 16)}`,
     };
 
     if (sendMode === 'now') {
