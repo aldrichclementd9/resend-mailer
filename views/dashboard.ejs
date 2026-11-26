@@ -23,7 +23,7 @@
       <p class="hint">Fichier .csv ou .xlsx avec les adresses email (en-tête ou non, une colonne). Les adresses invalides et les doublons sont filtrés automatiquement.</p>
       <form method="POST" action="/import" enctype="multipart/form-data">
         <label>Fichier
-          <input type="file" name="file" accept=".csv,.xlsx,.xls" required />
+          <input type="file" name="file" required />
         </label>
 
         <div class="radio-row">
@@ -75,7 +75,7 @@
         </label>
 
         <label>Image (optionnelle)
-          <input type="file" name="image" accept="image/*" />
+          <input type="file" name="image" />
         </label>
         <p class="hint">Sans fichier choisi, la bannière Digipay est utilisée :</p>
         <img src="/img/digipay-banniere.jpeg" alt="Bannière Digipay" style="max-width:100%;height:auto;border-radius:8px;margin-bottom:12px;" />

@@ -40,7 +40,6 @@ const upload = multer({
       cb(null, `${Date.now()}-${safeName}`);
     },
   }),
-  limits: { fileSize: 15 * 1024 * 1024 }, // 15 Mo
 });
 
 const app = express();
@@ -196,7 +195,7 @@ app.post('/import', requireAuth, upload.single('file'), async (req, res) => {
 
 // ---------- Upload rapide (MinIO) ----------
 
-const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+const memUpload = multer({ storage: multer.memoryStorage() });
 
 app.get('/files', requireAuth, async (req, res) => {
   let segments = [];
