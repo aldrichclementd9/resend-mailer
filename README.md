@@ -2,7 +2,7 @@
 
 Petite interface web pour :
 1. importer une liste de contacts (.csv ou .xlsx) dans un **segment** Resend, avec nettoyage automatique (validation + suppression des doublons/emails invalides) ;
-2. composer un message (texte + image) et l'envoyer comme **broadcast** à ce segment (immédiatement, programmé, ou en brouillon).
+2. composer un message (texte + image) et l'envoyer comme **broadcast** à ce segment (immédiatement ou en brouillon).
 
 Stack : Node.js + Express + EJS, SDK officiel `resend`. Un seul conteneur, pas de base de données (Resend stocke les contacts/segments/broadcasts pour toi).
 
@@ -55,7 +55,7 @@ Puis ouvre `http://localhost:3000`, connecte-toi avec `ADMIN_USER` / `ADMIN_PASS
 
 ### Composer et envoyer
 - Sélectionne le segment cible, l'expéditeur (doit utiliser ton domaine vérifié), l'objet, une image optionnelle et le texte.
-- Choisis **Brouillon** (pour relire d'abord dans le dashboard Resend), **Envoyer maintenant**, ou **Programmer** (date ISO comme `2026-11-27T09:00:00Z`, ou texte naturel comme `in 1 hour`).
+- Choisis **Brouillon** (pour relire d'abord dans le dashboard Resend) ou **Envoyer maintenant**.
 - Un lien de désinscription est ajouté automatiquement en bas de chaque email (obligatoire et géré nativement par Resend).
 
 ## 6. Limites connues

@@ -232,7 +232,7 @@ app.post('/api/upload', requireAuth, memUpload.single('file'), async (req, res) 
 // ---------- Composition et envoi du broadcast ----------
 
 app.post('/send', requireAuth, upload.single('image'), async (req, res) => {
-  const { segmentId, from, subject, body, imagePosition, sendMode, scheduledAt } = req.body;
+  const { segmentId, from, subject, body, imagePosition, sendMode } = req.body;
   const image = req.file;
 
   try {
@@ -279,9 +279,6 @@ app.post('/send', requireAuth, upload.single('image'), async (req, res) => {
 
     if (sendMode === 'now') {
       payload.send = true;
-    } else if (sendMode === 'schedule' && scheduledAt) {
-      payload.send = true;
-      payload.scheduledAt = scheduledAt;
     }
     // sendMode === 'draft' -> on ne met rien, Resend enregistre un brouillon
 
@@ -293,8 +290,6 @@ app.post('/send', requireAuth, upload.single('image'), async (req, res) => {
     const label =
       sendMode === 'now'
         ? 'envoyé immédiatement'
-        : sendMode === 'schedule'
-        ? `programmé (${scheduledAt})`
         : 'enregistré en brouillon';
 
     setFlash(req, 'success', `Broadcast ${label} avec succès.`);

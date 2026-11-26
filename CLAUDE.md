@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Small Express + EJS web UI (French-language UI/README) that wraps the Resend SDK: import a contact list (.csv/.xlsx) into a Resend **segment**, then compose and send a **broadcast** to that segment (now, scheduled, or draft). No database — Resend stores contacts, segments and broadcasts. Single admin login via env vars.
+Small Express + EJS web UI (French-language UI/README) that wraps the Resend SDK: import a contact list (.csv/.xlsx) into a Resend **segment**, then compose and send a **broadcast** to that segment (now or draft). No database — Resend stores contacts, segments and broadcasts. Single admin login via env vars.
 
 ## Commands
 
@@ -25,6 +25,6 @@ The server exits at startup if `RESEND_API_KEY` or `ADMIN_PASSWORD` is missing. 
 ### Flow details worth knowing
 
 - **Import**: file → clean emails → find/create segment (`resend.segments.create`) → rebuilt as a CSV with an `EMAIL` header and sent via `resend.contacts.imports.create` with `onConflict: 'upsert'` and the segment attached. The uploaded temp file is deleted in `finally`.
-- **Send**: plain-text body is HTML-escaped and converted to `<p>`/`<br>`; an optional uploaded image is embedded via a **public URL built from `req.protocol` + host** pointing at `/uploads/...` (hence `trust proxy` is set and uploads must be persisted/publicly reachable). The footer includes `{{{RESEND_UNSUBSCRIBE_URL}}}`, a Resend template placeholder — keep it intact. `sendMode`: `now` → `send: true`; `schedule` → `send: true` + `scheduledAt`; `draft` → no `send` flag.
+- **Send**: plain-text body is HTML-escaped and converted to `<p>`/`<br>`; an optional uploaded image is embedded via a **public URL built from `req.protocol` + host** pointing at `/uploads/...` (hence `trust proxy` is set and uploads must be persisted/publicly reachable). The footer includes `{{{RESEND_UNSUBSCRIBE_URL}}}`, a Resend template placeholder — keep it intact. `sendMode`: `now` → `send: true`; `draft` → no `send` flag.
 - Resend SDK responses are handled defensively (`resp?.data?.data || resp?.data`, `result.error` checks) since list/create shapes vary; follow that pattern when adding calls.
 - `/app/public/uploads` must be a persistent volume in deployment (docker-compose already mounts one; README documents Dokploy setup).
