@@ -1,8 +1,8 @@
 services:
   resend-mailer:
     build: .
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     environment:
       - RESEND_API_KEY=${RESEND_API_KEY}
       - ADMIN_USER=${ADMIN_USER}
@@ -24,9 +24,6 @@ services:
   minio:
     image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z  # fork MinIO (minio/minio n'est plus publié sur Docker Hub)
     command: server /data --console-address ":9001"
-    ports:
-      - "9200:9000"   # API S3 (hôte 9200 : 9000 est souvent déjà pris)
-      - "9201:9001"   # console web
     environment:
       - MINIO_ROOT_USER=minioadmin
       - MINIO_ROOT_PASSWORD=minioadmin

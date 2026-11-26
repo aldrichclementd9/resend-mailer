@@ -1,0 +1,9 @@
+# Chargé automatiquement par `docker compose up` en local uniquement (Coolify l'ignore).
+services:
+  resend-mailer:
+    ports:
+      - "3000:3000"
+  minio:
+    ports:
+      - "9200:9000"   # API S3
+      - "9201:9001"   # console web
